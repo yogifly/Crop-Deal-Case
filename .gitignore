@@ -1,0 +1,38 @@
+# Maven & Java build outputs
+target/
+**/target/
+*.class
+*.jar
+*.war
+*.ear
+jacoco.exec
+
+# Logs
+logs/
+**/logs/
+*.log
+*.log.*
+*.gz
+
+# Node & Angular build outputs
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+.angular/
+**/.angular/
+tmp/
+out-tsc/
+
+# IDE & Editor files
+.idea/
+**/.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+**/.vscode/
+
+# OS generated files
+.DS_Store
+Thumbs.db
