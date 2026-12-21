@@ -4,6 +4,23 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { CropRequest, CropResponse, CropStatus } from '../models/crop.model';
 
+export interface ParsedCropFilter {
+  cropName?: string | null;
+  cropType?: string | null;
+  location?: string | null;
+  maxPrice?: number | null;
+  status?: string | null;
+  sortBy?: string | null;
+}
+
+export interface NaturalLanguageSearchResponse {
+  originalQuery: string;
+  filters: ParsedCropFilter;
+  aiUsed: boolean;
+  interpretation: string;
+  crops: CropResponse[];
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -52,6 +69,10 @@ export class CropService {
 
   deleteCrop(cropId: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${cropId}`);
+  }
+
+  aiSearchCrops(query: string): Observable<NaturalLanguageSearchResponse> {
+    return this.http.post<NaturalLanguageSearchResponse>(`${environment.apiUrl}/ai/crops/search`, { query });
   }
 }
 

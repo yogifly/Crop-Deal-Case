@@ -30,10 +30,66 @@ import { RazorpayModalComponent } from '../../../shared/components/razorpay-moda
         }
       </div>
 
-      <!-- Material Search Card -->
+      <!-- AI Smart Search + Filter Card -->
       <div class="card border-0 shadow-sm p-3 mb-4 bg-white rounded-3">
+        <!-- Natural-Language AI Search Bar -->
+        <div class="mb-3 pb-3 border-bottom">
+          <div class="d-flex align-items-center justify-content-between mb-2 flex-wrap gap-2">
+            <span class="badge bg-emerald-subtle text-emerald fw-semibold px-2 py-1">
+              <i class="bi bi-stars me-1"></i> AI Smart Search
+            </span>
+            <div class="d-flex flex-wrap gap-1 align-items-center">
+              <span class="text-muted text-xxs me-1">Try:</span>
+              @for (sample of aiSampleQueries; track sample) {
+                <button
+                  type="button"
+                  class="btn btn-light btn-xxs border rounded-pill text-muted"
+                  (click)="runSampleAiQuery(sample)">
+                  {{ sample }}
+                </button>
+              }
+            </div>
+          </div>
+          <div class="input-group">
+            <span class="input-group-text bg-light border-end-0 text-emerald">
+              <i class="bi bi-magic"></i>
+            </span>
+            <input
+              type="text"
+              class="form-control border-start-0"
+              [(ngModel)]="aiQuery"
+              (keyup.enter)="runAiSearch()"
+              placeholder='Ask in plain English, e.g. "fresh grains under ₹5000 near Punjab"'>
+            <button
+              type="button"
+              class="btn btn-emerald px-4"
+              [disabled]="aiSearching() || !aiQuery.trim()"
+              (click)="runAiSearch()">
+              @if (aiSearching()) {
+                <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                Thinking...
+              } @else {
+                <i class="bi bi-stars me-1"></i> AI Search
+              }
+            </button>
+          </div>
+          @if (aiInterpretation()) {
+            <div class="mt-2 d-flex align-items-center justify-content-between flex-wrap gap-2 bg-light rounded-2 px-3 py-2 border">
+              <div class="small text-dark">
+                <i class="bi bi-cpu text-emerald me-1"></i>
+                <strong>{{ aiUsedLlm() ? 'Spring AI:' : 'Smart Filter:' }}</strong>
+                <span class="text-muted ms-1">{{ aiInterpretation() }}</span>
+              </div>
+              <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-muted" (click)="resetFilter()">
+                Clear AI filter
+              </button>
+            </div>
+          }
+        </div>
+
+        <!-- Classic Search by Crop Name -->
         <div class="row g-2 align-items-center">
-          <div class="col-md-5">
+          <div class="col-md-9">
             <div class="input-group">
               <span class="input-group-text bg-light border-end-0 text-muted">
                 <i class="bi bi-search"></i>
@@ -45,20 +101,6 @@ import { RazorpayModalComponent } from '../../../shared/components/razorpay-moda
                 (ngModelChange)="onSearchInputChange()"
                 (keyup.enter)="applyFilter()"
                 placeholder="Search crop name (Wheat, Rice, Tomato)...">
-            </div>
-          </div>
-          <div class="col-md-4">
-            <div class="input-group">
-              <span class="input-group-text bg-light border-end-0 text-muted">
-                <i class="bi bi-geo-alt"></i>
-              </span>
-              <input 
-                type="text" 
-                class="form-control border-start-0" 
-                [(ngModel)]="searchLocation" 
-                (ngModelChange)="onSearchInputChange()"
-                (keyup.enter)="applyFilter()"
-                placeholder="Filter by city / state...">
             </div>
           </div>
           <div class="col-md-3 d-flex gap-2">
@@ -243,6 +285,16 @@ import { RazorpayModalComponent } from '../../../shared/components/razorpay-moda
       background-color: #f8fafc;
       border: 1px solid #e2e8f0;
     }
+    .bg-emerald-subtle {
+      background-color: #dcfce7 !important;
+    }
+    .text-xxs {
+      font-size: 0.72rem;
+    }
+    .btn-xxs {
+      padding: 0.15rem 0.55rem;
+      font-size: 0.72rem;
+    }
   `]
 })
 export class CropListComponent implements OnInit {
@@ -256,7 +308,17 @@ export class CropListComponent implements OnInit {
   allCrops = signal<CropResponse[]>([]);
   loading = signal(true);
   searchName = '';
-  searchLocation = '';
+
+  // AI Smart Search state
+  aiQuery = '';
+  aiSearching = signal(false);
+  aiInterpretation = signal<string | null>(null);
+  aiUsedLlm = signal(false);
+  aiSampleQueries = [
+    'fresh grains under ₹5000 near Punjab',
+    'cheapest available rice',
+    'pulses under ₹2000'
+  ];
 
   // Purchase modal state
   selectedCrop = signal<CropResponse | null>(null);
@@ -302,28 +364,23 @@ export class CropListComponent implements OnInit {
 
   filterLocal() {
     const nameTerm = (this.searchName || '').trim().toLowerCase();
-    const locTerm = (this.searchLocation || '').trim().toLowerCase();
 
-    if (!nameTerm && !locTerm) {
+    if (!nameTerm) {
       this.crops.set(this.allCrops());
       return;
     }
 
-    const filtered = this.allCrops().filter(crop => {
-      const matchesName = !nameTerm ||
-        (crop.cropName && crop.cropName.toLowerCase().includes(nameTerm)) ||
-        (crop.cropType && crop.cropType.toLowerCase().includes(nameTerm));
-      const matchesLoc = !locTerm ||
-        (crop.location && crop.location.toLowerCase().includes(locTerm));
-      return matchesName && matchesLoc;
-    });
+    const filtered = this.allCrops().filter(crop =>
+      (crop.cropName && crop.cropName.toLowerCase().includes(nameTerm)) ||
+      (crop.cropType && crop.cropType.toLowerCase().includes(nameTerm))
+    );
 
     this.crops.set(this.sortByAvailability(filtered));
   }
 
   applyFilter() {
     this.filterLocal();
-    this.cropService.searchCrops(this.searchName, this.searchLocation).subscribe({
+    this.cropService.searchCrops(this.searchName).subscribe({
       next: (data) => {
         if (data && data.length > 0) {
           this.crops.set(this.sortByAvailability(data));
@@ -339,9 +396,35 @@ export class CropListComponent implements OnInit {
 
   resetFilter() {
     this.searchName = '';
-    this.searchLocation = '';
+    this.aiQuery = '';
+    this.aiInterpretation.set(null);
+    this.aiUsedLlm.set(false);
     this.crops.set(this.allCrops());
     this.loadCrops();
+  }
+
+  runSampleAiQuery(sample: string) {
+    this.aiQuery = sample;
+    this.runAiSearch();
+  }
+
+  runAiSearch() {
+    const q = this.aiQuery.trim();
+    if (!q) return;
+
+    this.aiSearching.set(true);
+    this.cropService.aiSearchCrops(q).subscribe({
+      next: (res) => {
+        this.aiSearching.set(false);
+        this.aiInterpretation.set(res.interpretation);
+        this.aiUsedLlm.set(res.aiUsed);
+        this.crops.set(this.sortByAvailability(res.crops || []));
+      },
+      error: (err) => {
+        this.aiSearching.set(false);
+        this.toastService.error(err.error?.message || 'AI search service is temporarily unavailable.');
+      }
+    });
   }
 
   openBuyModal(crop: CropResponse) {

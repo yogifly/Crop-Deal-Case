@@ -31,6 +31,14 @@ import { AuthService } from '../../../core/services/auth.service';
               </a>
             </li>
 
+            @if (authService.isLoggedIn()) {
+              <li class="nav-item">
+                <a class="nav-link mat-nav-link" routerLink="/assistant" routerLinkActive="active">
+                  <i class="bi bi-stars me-1"></i>Policy AI
+                </a>
+              </li>
+            }
+
             <!-- Farmer Menu -->
             @if (authService.hasRole(['FARMER'])) {
               <li class="nav-item">

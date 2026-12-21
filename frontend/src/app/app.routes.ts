@@ -31,6 +31,11 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./features/crops/crop-list/crop-list.component').then(m => m.CropListComponent)
   },
+  {
+    path: 'assistant',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/ai/policy-assistant.component').then(m => m.PolicyAssistantComponent)
+  },
 
   // Farmer Only
   {
